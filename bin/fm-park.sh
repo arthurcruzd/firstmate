@@ -545,8 +545,10 @@ park_preflight() {  # <id>
   meta="$STATE/$id.meta"
   [ -f "$meta" ] || { echo "no task record"; return 1; }
   backend=$(fm_backend_of_meta "$meta")
+  # Every state-verified backend can stop its agent through fm-control.sh exit
+  # (t3code natively, fm_control_backend_native_exit), so stop support needs no
+  # check of its own.
   if ! fm_control_backend_state_verified "$backend" ||
-    ! fm_control_backend_exit_supported "$backend" ||
     ! fm_control_backend_relaunch_supported "$backend"; then
     echo "the ${backend:-unknown} backend cannot stop and relaunch the agent"; return 1
   fi
