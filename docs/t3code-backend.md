@@ -8,7 +8,7 @@ Firstmate drives the server only through its Orchestrator V2 `/mcp` endpoint, si
 ## Setup
 
 Pick T3 Code when you already run the T3 Code app and want each task to be a visible T3 thread working in a Treehouse worktree, and each secondmate a visible T3 thread working in its own home.
-T3 Code runs `claude`, `codex`, `grok`, and `muse` ship and scout workers, and `claude` or `codex` secondmates; every other harness, a `grok` or `muse` secondmate, and a raw launch command are refused at spawn.
+T3 Code runs `claude`, `codex`, `grok`, `muse`, and `agy` ship and scout workers, and `claude` or `codex` secondmates; every other harness, a `grok`, `muse`, or `agy` secondmate, and a raw launch command are refused at spawn.
 
 Prerequisites:
 
@@ -69,12 +69,14 @@ Revoke it with `t3 auth session revoke <id>` and delete `config/t3code-token` wh
 
 ### Provider instances and models
 
-`config/t3code-instances` maps a harness to a T3 provider instance id, one `harness=instanceId` line each; the defaults are `claude=claudeAgent`, `codex=codex`, `grok=grok`, and `muse=muse`.
-Spawn resolves the selection against T3's own catalog (`orchestrator_capabilities`) before anything is leased: the instance must exist, be usable, and run the harness's driver (`claudeAgent` for claude, `codex` for codex, `grok` for grok, `muse` for muse), so a mapping onto another driver's instance is refused.
+`config/t3code-instances` maps a harness to a T3 provider instance id, one `harness=instanceId` line each; the defaults are `claude=claudeAgent`, `codex=codex`, `grok=grok`, `muse=muse`, and `agy=antigravity`.
+Spawn resolves the selection against T3's own catalog (`orchestrator_capabilities`) before anything is leased: the instance must exist, be usable, and run the harness's driver (`claudeAgent` for claude, `codex` for codex, `grok` for grok, `muse` for muse, `antigravity` for agy), so a mapping onto another driver's instance is refused.
 The file is part of the primary's inherited local material, so every secondmate home receives the primary's mapping and its own T3 workers launch on the same provider instances; a home without the file falls back to those bare defaults, which need not name a configured account.
 A task's `--model` must be a model that instance lists in T3's catalog.
 `--model default` uses the T3 project's default model only when its instance matches `config/t3code-instances`; otherwise it refuses and asks for an explicit `--model`.
-`--effort` rides as the driver's reasoning option, `effort` for claude and `reasoningEffort` for codex, grok, and muse, and must be one of the values the catalog lists for that model.
+`--effort` rides as the driver's reasoning option, `effort` for claude, `reasoningEffort` for codex, grok, and muse, and `thinking_level` for agy, and must be one of the values the catalog lists for that model.
+On T3 0.1.9 the antigravity catalog lists `low`, `medium`, and `high` for every model and `xhigh` only for some, so an agy `xhigh` on a model without it, and an agy `max` on any model, is refused rather than passed.
+An agy spawn on T3 needs no local `agy` CLI: the T3 catalog replaces the pane path's `agy models` check, and the thread launch read-back replaces its post-launch pane gate.
 An effort replaces only that option: `--model default` keeps every other project default option, such as Codex's service tier or Claude's fast mode, while an explicit model sends only the effort.
 Every selected option is checked against the values T3's catalog lists for that model, which `orchestrator_capabilities` serves as each option's `values` on T3 0.1.2 through 0.1.8; T3's provider descriptor form (`type` with a select's `options`) is read too, and an option in neither form refuses.
 A model the catalog's short list leaves out is looked up again with T3's own search.
@@ -130,8 +132,9 @@ For a tracked `.codex/config.toml`, Firstmate preserves the project bytes and ap
 Teardown restores the original bytes and prior Git flag before returning the slot; unexpected file or index edits refuse cleanup and retain the journal for recovery.
 The tracked path requires Python 3.11 or newer for TOML parsing; the script uses the first of `python3`, `python3.14`, `python3.13`, `python3.12`, or `python3.11` on `PATH` that imports `tomllib`, and refuses before any mutation when none does.
 Codex's [configuration layers](https://learn.chatgpt.com/docs/config-file/config-basic#configuration-precedence) provide no separate per-directory fragment for a thread launched at the repository root, and T3 cannot select a different CLI override or profile per thread.
-`grok` and `muse` read no per-directory environment, so Firstmate writes none for them.
+`grok`, `muse`, and `agy` read no per-directory environment, so Firstmate writes none for them.
 A project's `.grok/config.toml` contributes only MCP servers, plugins, and permission rules, Grok's `.envrc` loading is a user-level setting that is off by default, and neither Grok nor Muse applies an `env` block from `.claude/settings.local.json` or `.muse/settings.json`.
+agy follows the same handling.
 Their brief already names the status file, steering inbox, and home by absolute path, so the status and inbox protocol needs no environment; the consequences are listed under [Active limits](#active-limits).
 Every kind receives `GOTMPDIR`, `COMPACT_ADVISER_DISABLE=1`, and `FM_TASK_INBOX`, plus `LAVISH_AXI_HOST` when `config/lavish-axi-host` is set; ship and scout workers also receive `FM_TASK_ID`; `TRACEPARENT` rides only when trace context is on, and only once its `traceparent=` line is recorded.
 A secondmate additionally receives the launch prefix every other backend types (`FM_ROOT_OVERRIDE`, `FM_STATE_OVERRIDE`, `FM_DATA_OVERRIDE`, `FM_PROJECTS_OVERRIDE`, and `FM_CONFIG_OVERRIDE` empty, `FM_PUBLIC_FOLLOWUP_PRIMARY_HOME`, `FM_HOME`, `FM_TRACE_CONTEXT`, `FM_SUPERVISION_MODEL`) plus `FM_SUPERVISOR_BACKEND=t3code` and its own thread id as `FM_SUPERVISOR_TARGET`, so its away daemon resolves its target exactly.
@@ -171,7 +174,7 @@ T3 stops its latest active run asynchronously and names it, so the `cancel=` ver
 `relaunch` resumes that thread: it unarchives it, applies the chosen model with `t3_thread_configure`, requires T3 to read it back bound to the recorded worktree, and sends the relaunch brief (with its progress note) as the next turn, so the replacement continues the thread's transcript.
 A thread that has run stays bound to its provider instance, so a relaunch onto a harness on another instance, or of a thread the server no longer has, launches a new thread in the same worktree and rebinds the record to it, leaving the old thread archived.
 
-The watcher and `fm-crew-state.sh` use the adapter's [thread status table](#restart-and-liveness-behavior) ahead of harness gates and hook records (source `t3code-native`), so a codex, grok, or muse crew settles from T3's status rather than from its pane-backed hook, session-log, or rendered source.
+The watcher and `fm-crew-state.sh` use the adapter's [thread status table](#restart-and-liveness-behavior) ahead of harness gates and hook records (source `t3code-native`), so a codex, grok, muse, or agy crew settles from T3's status rather than from its pane-backed hook, session-log, or rendered source.
 Native uncertainty stays unknown instead of falling through to a hook record or rendered fallback.
 Watcher re-rings for ordinary records treat that uncertainty like busy, so a due doorbell waits and spends the same busy-deferral budget [`bin/fm-task-inbox-lib.sh`](../bin/fm-task-inbox-lib.sh) owns before a stuck-busy escalation.
 The initial `fm-send.sh` doorbell follows that library's best-effort ring contract instead.
@@ -323,7 +326,7 @@ If a task's thread no longer reads back, release the task by hand:
 
 ## Active limits
 
-- T3 Code remains experimental and runs only `claude`, `codex`, `grok`, and `muse`, with `grok` and `muse` limited to ship and scout workers.
+- T3 Code remains experimental and runs only `claude`, `codex`, `grok`, `muse`, and `agy`, with `grok`, `muse`, and `agy` limited to ship and scout workers.
 - T3 starts the agent at `full-access` with its provider instance's account and environment, so a spawn refuses `config/claude-permission-mode=auto` for `claude`, `config/codex-approval-mode=approve-for-me` or `config/codex-permission-mode=restricted` for `codex`, `config/launch-env-allowlist`, a non-empty `config/crew-exclude-tools`, a worker account pin, and a raw launch command; select the account through `config/t3code-instances` instead.
 - T3 owns the Claude provider command, so Firstmate cannot add its command-line prompt-suggestion, feedback-draft, or attribution controls; configure equivalent provider-instance settings in T3 when those policies are required.
   Unless `config/keep-ai-trailers` is present, the per-worktree environment selects Firstmate's Git commit hook to strip known AI trailers, including on T3 workers.
@@ -332,6 +335,8 @@ If a task's thread no longer reads back, release the task by hand:
 - T3 also owns the Grok and Muse provider commands: it starts `grok agent --always-approve stdio` and `muse serve --trust-workspace --disable-sandbox` at full access, with the provider instance's environment.
   Because neither reads a per-directory environment, a `grok` or `muse` worker runs without `FM_TASK_ID`, `FM_TASK_INBOX`, `GOTMPDIR`, `COMPACT_ADVISER_DISABLE`, `LAVISH_AXI_HOST`, and `TRACEPARENT`, so `bin/fm-test-run.sh`'s primary-checkout refusal does not fire for it.
   It also runs without Firstmate's Git commit hook, so AI trailers are not stripped from its commits, and a Muse worker runs without the `MUSE_EXPERIMENTAL_FOREIGN_PERSONAL_CONTEXT_KILL=on` switch every pane launch sets; set any such variable on the T3 provider instance when it is needed.
+- T3 also owns the agy session on its `antigravity` driver, with that provider instance's account and environment, so an `agy` worker has the same missing environment and commit-hook limits as a `grok` or `muse` worker.
+  The spawn still pre-registers the worktree in agy's own trust store, as on a pane, but whether the T3 driver consults that store is unverified.
 - `fm-control.sh exit` archives the thread, so an exited worker's thread is hidden in T3 Code's active list until a relaunch unarchives it.
 - The WebSocket event stream is not available to an `mcp-client` credential; the [run wait](#push-events-and-polling-fallback) stands in for it.
 - A permission approval cannot be answered through `/mcp`; it waits for T3 Code itself.

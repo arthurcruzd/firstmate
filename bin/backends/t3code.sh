@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # bin/backends/t3code.sh - the T3 Code orchestration-server adapter.
 #
-# T3 owns the agent session (it launches Claude, Codex, Grok, or Muse itself) while
+# T3 owns the agent session (it launches Claude, Codex, Grok, Muse, or agy itself) while
 # Treehouse still owns the task worktree. Firstmate drives the T3 server only
 # through its Orchestrator V2 `/mcp` endpoint, signed in as an OAuth
 # `mcp-client`; bin/fm-t3-mcp.mjs owns that transport, the credential, the
@@ -19,14 +19,15 @@
 # instead as per-directory harness config that bin/fm-spawn.sh writes into the
 # launch directory before the first turn: `.claude/settings.local.json` `env`
 # for Claude, `.codex/config.toml` `[shell_environment_policy] set` for Codex.
-# Grok and Muse read no per-directory environment, so their workers get none
-# and rely on the brief's absolute paths (docs/t3code-backend.md).
+# Grok, Muse, and agy read no per-directory environment, so their workers get
+# none and rely on the brief's absolute paths (docs/t3code-backend.md).
 #
 # Config (gitignored config/ of the active home):
 #   t3code-token      the mcp-client credential the captain's
 #                     `bin/fm-t3-mcp.mjs login` writes, mode 0600
 #   t3code-instances  optional `harness=instanceId` lines (claude=claudeAgent,
-#                     codex=codex, grok=grok, muse=muse by default)
+#                     codex=codex, grok=grok, muse=muse, agy=antigravity
+#                     by default)
 
 # T3 has no composer, but the shared submit dispatcher in bin/fm-backend.sh
 # prepares and reads the composer dialog sink around every adapter, so this
@@ -97,7 +98,8 @@ fm_backend_t3code_instance_id() {  # <harness>
     codex) value=codex ;;
     grok) value=grok ;;
     muse) value=muse ;;
-    *) echo "error: backend=t3code supports only the claude, codex, grok, and muse harnesses, not '$harness'" >&2; return 1 ;;
+    agy) value=antigravity ;;
+    *) echo "error: backend=t3code supports only the claude, codex, grok, muse, and agy harnesses, not '$harness'" >&2; return 1 ;;
   esac
   file="$(fm_backend_t3code_config_dir)/t3code-instances"
   if [ -f "$file" ]; then
@@ -648,8 +650,8 @@ fm_backend_t3code_resume_failed() {  # <thread-id>
 # codex, the harnesses with a verified T3 supervision path.
 fm_backend_t3code_validate_harness() {  # <harness>
   case "$1" in
-    claude|codex|grok|muse) return 0 ;;
-    *) echo "error: backend=t3code runs only the claude, codex, grok, and muse harnesses, not '$1'" >&2; return 1 ;;
+    claude|codex|grok|muse|agy) return 0 ;;
+    *) echo "error: backend=t3code runs only the claude, codex, grok, muse, and agy harnesses, not '$1'" >&2; return 1 ;;
   esac
 }
 
@@ -662,8 +664,8 @@ fm_backend_t3code_validate_harness() {  # <harness>
 # bin/fm-spawn.sh applies the full launch admission again before any mutation.
 fm_backend_t3code_admit() {
   fm_backend_t3code_validate_harness "$1" || return 1
-  # Grok and Muse run T3 ship and scout workers only: a secondmate needs the
-  # supervision path verified for claude and codex threads.
+  # Grok, Muse, and agy run T3 ship and scout workers only: a secondmate needs
+  # the supervision path verified for claude and codex threads.
   if [ "$2" = secondmate ] && [ "$1" != claude ] && [ "$1" != codex ]; then
     echo "error: backend=t3code runs a secondmate only on the claude or codex harness, not '$1'" >&2
     return 1

@@ -366,6 +366,28 @@ test_model_selection_table() {
   [ "$out" = '{"instanceId":"muse","model":"muse-spark-1.3"}' ] || fail "a muse default effort must omit options, got '$out'"
   out=$(t3_run 'fm_backend_t3code_model_selection muse muse-spark-1.3 minimal proj-1' 2>&1) && fail "muse minimal must be refused"
   assert_contains "$out" "cannot pass effort 'minimal' to harness 'muse'" "the muse refusal must name the harness and value"
+  out=$(t3_run 'fm_backend_t3code_model_selection agy gemini-3.8-flash high proj-1')
+  [ "$out" = '{"instanceId":"antigravity","model":"gemini-3.8-flash","options":[{"id":"thinking_level","value":"high"}]}' ] \
+    || fail "agy effort should ride options id thinking_level on the antigravity instance, got '$out'"
+  out=$(t3_run 'fm_backend_t3code_model_selection agy gemini-4-neon xhigh proj-1')
+  [ "$out" = '{"instanceId":"antigravity","model":"gemini-4-neon","options":[{"id":"thinking_level","value":"xhigh"}]}' ] \
+    || fail "agy xhigh should pass on a model whose catalog lists it, got '$out'"
+  out=$(t3_run 'fm_backend_t3code_model_selection agy gemini-3.8-flash xhigh proj-1' 2>&1) && fail "agy xhigh on a model without it must be refused"
+  assert_contains "$out" "cannot pass effort 'xhigh' to harness 'agy'" "the agy xhigh refusal must name the harness and value"
+  assert_contains "$out" "is not one of low, medium, high for model gemini-3.8-flash" "the agy refusal must name the values the catalog allows"
+  out=$(t3_run 'fm_backend_t3code_model_selection agy gemini-4-neon max proj-1' 2>&1) && fail "agy max must be refused"
+  assert_contains "$out" "cannot pass effort 'max' to harness 'agy'" "the agy max refusal must name the harness and value"
+  out=$(t3_run 'fm_backend_t3code_model_selection agy gemini-3.8-flash default proj-1')
+  [ "$out" = '{"instanceId":"antigravity","model":"gemini-3.8-flash"}' ] || fail "an agy default effort must omit options, got '$out'"
+  out=$(t3_run 'fm_backend_t3code_model_selection agy gemini-9-unknown high proj-1' 2>&1) && fail "an agy model T3 does not list must be refused"
+  assert_contains "$out" "does not list model 'gemini-9-unknown'" "the agy model refusal must come from T3's catalog"
+  printf 'agy=grok\n' > "$CONFIG/t3code-instances"
+  out=$(t3_run 'fm_backend_t3code_model_selection agy grok-4.7 high proj-1' 2>&1) && fail "agy mapped onto a grok instance must be refused"
+  assert_contains "$out" "runs the grok driver, not antigravity" "the agy driver refusal names the driver T3's catalog reports"
+  printf 'agy=antigravity-missing\n' > "$CONFIG/t3code-instances"
+  out=$(t3_run 'fm_backend_t3code_model_selection agy gemini-3.8-flash high proj-1' 2>&1) && fail "agy mapped onto an instance T3 lacks must be refused"
+  assert_contains "$out" "T3 has no provider instance 'antigravity-missing'" "the agy instance refusal names the missing instance"
+  rm -f "$CONFIG/t3code-instances"
   t3_world_set 'w.projects[0].defaultModelSelection = { instanceId: "codex", model: "gpt-5.6-sol", options: [{ id: "reasoningEffort", value: "low" }, { id: "serviceTier", value: "priority" }] }'
   printf 'codex=codex\n' > "$CONFIG/t3code-instances"
   out=$(t3_run 'fm_backend_t3code_model_selection codex default high proj-1')
@@ -377,7 +399,7 @@ test_model_selection_table() {
   rm -f "$CONFIG/t3code-instances"
   t3_world_set 'w.projects[0].defaultModelSelection = { instanceId: "claudeAgent", model: "claude-sonnet-5" }'
   out=$(t3_run 'fm_backend_t3code_model_selection pi x high proj-1' 2>&1) && fail "a non-T3 harness must be refused"
-  assert_contains "$out" "only the claude, codex, grok, and muse harnesses" "the harness refusal must name the supported set"
+  assert_contains "$out" "only the claude, codex, grok, muse, and agy harnesses" "the harness refusal must name the supported set"
   t3_world_set 'w.projects[0].defaultModelSelection = null'
   out=$(t3_run 'fm_backend_t3code_model_selection claude default default proj-1' 2>&1) && fail "model default with no project default must be refused"
   assert_contains "$out" "has no default model; pass --model" "the default-model refusal must name the fix"
@@ -388,9 +410,10 @@ test_model_selection_table() {
   assert_contains "$out" "pass --model explicitly" "mismatched default must name the remedy"
   out=$(t3_run 'fm_backend_t3code_model_selection claude claude-fable-5-1 default proj-1')
   [ "$out" = '{"instanceId":"claude-pool","model":"claude-fable-5-1"}' ] || fail "config/t3code-instances must override the instance id, got '$out'"
-  printf 'grok=grok-team\nmuse=muse-team\n' >> "$CONFIG/t3code-instances"
-  [ "$(t3_run 'fm_backend_t3code_instance_id grok'):$(t3_run 'fm_backend_t3code_instance_id muse')" = grok-team:muse-team ] \
-    || fail "config/t3code-instances must override the grok and muse instance ids"
+  [ "$(t3_run 'fm_backend_t3code_instance_id agy')" = antigravity ] || fail "agy must default to the antigravity instance id"
+  printf 'grok=grok-team\nmuse=muse-team\nagy=antigravity-team\n' >> "$CONFIG/t3code-instances"
+  [ "$(t3_run 'fm_backend_t3code_instance_id grok'):$(t3_run 'fm_backend_t3code_instance_id muse'):$(t3_run 'fm_backend_t3code_instance_id agy')" = grok-team:muse-team:antigravity-team ] \
+    || fail "config/t3code-instances must override the grok, muse, and agy instance ids"
   t3_world_set 'w.projects[0].defaultModelSelection.instanceId = "claude-pool"'
   out=$(t3_run 'fm_backend_t3code_model_selection claude default default proj-1')
   [ "$out" = '{"instanceId":"claude-pool","model":"claude-sonnet-5"}' ] || fail "matching default must use the configured instance, got '$out'"
@@ -1002,10 +1025,10 @@ test_harness_admission_and_typing_refusals() {
   [ "$out" = 'error: backend=t3code has no pane to type into' ] || fail "the typing refusal changed: $out"
   [ ! -s "$LOG" ] || fail 'refused typing must not dispatch or read a thread'
   t3_run 'fm_backend_send_key t3code thread-live Enter' || fail 'runtime Enter remains a no-op'
-  for op in claude codex grok muse; do
+  for op in claude codex grok muse agy; do
     t3_run 'fm_backend_validate_harness t3code "$1"' "$op" || fail "T3 must admit harness $op"
   done
-  for op in opencode pi pi-signed kimi cursor gemini rovo omp agy devin; do
+  for op in opencode pi pi-signed kimi cursor gemini rovo omp devin; do
     if out=$(t3_run 'fm_backend_validate_harness t3code "$1"' "$op" 2>&1); then fail "T3 must refuse harness $op"; fi
     assert_contains "$out" "not '$op'" 'harness refusal must name the unsupported adapter'
   done
@@ -1484,7 +1507,7 @@ if (t.activeRunId) { t.runs[0].status = "completed"; t.runs[0].completedAt = new
   : > "$LOG"
   out=$(t3_relaunch_control "$id" relaunch --harness opencode --note "switching runtime"); rc=$?
   [ "$rc" -ne 0 ] || fail "a relaunch onto a harness T3 cannot run must be refused"$'\n'"$out"
-  assert_contains "$out" "backend=t3code runs only the claude, codex, grok, and muse harnesses" "the refusal must name the T3 harness rule"
+  assert_contains "$out" "backend=t3code runs only the claude, codex, grok, muse, and agy harnesses" "the refusal must name the T3 harness rule"
   printf 'auto\n' > "$CONFIG/claude-permission-mode"
   out=$(t3_relaunch_control "$id" relaunch --note "same runtime"); rc=$?
   rm -f "$CONFIG/claude-permission-mode"
@@ -2256,25 +2279,31 @@ t3_worker_spawn() {
     "$ROOT/bin/fm-spawn.sh" "$id" "$WORKER_PROJ" "$harness" --scout --backend t3code "$@" 2>&1
 }
 
-# A grok or muse worker on T3: the same thread lifecycle as claude and codex,
-# with no per-directory environment because neither CLI reads one. Muse's spawn
-# preflight needs a muse binary and a stored credential, so the case gives it
-# a stub and an isolated XDG home.
-test_grok_muse_worker_lifecycle_on_t3() {  # <harness> <model> <effort> <other-harness>
-  local harness=$1 model=$2 effort=$3 other=$4 id out rc thread launch neutral fb new_thread
+# A grok, muse, or agy worker on T3: the same thread lifecycle as claude and
+# codex, with no per-directory environment because none of these CLIs reads
+# one. Muse's spawn preflight needs a muse binary and a stored credential, so
+# the case gives it a stub and an isolated XDG home. agy's pane preflight
+# (`agy models`) and post-launch pane gate must not run on T3, so the case
+# puts a recording agy stub on PATH and requires it to stay untouched.
+test_no_env_worker_lifecycle_on_t3() {  # <harness> <model> <effort> <other-harness>
+  local harness=$1 model=$2 effort=$3 other=$4 id out rc thread launch neutral fb new_thread instance=$1 option=reasoningEffort
+  [ "$harness" != agy ] || { instance=antigravity; option=thinking_level; }
   id="t3${harness}z1"
   t3_case "lifecycle-$harness"
   local -x XDG_CONFIG_HOME="$CASE_DIR/xdg-config" XDG_DATA_HOME="$CASE_DIR/xdg-data" PATH="$CASE_DIR/musebin:$PATH"
   mkdir -p "$XDG_CONFIG_HOME/muse" "$XDG_DATA_HOME" "$CASE_DIR/musebin"
   printf '{"stub":true}\n' > "$XDG_CONFIG_HOME/muse/auth.json"
   fm_fake_exit0 "$CASE_DIR/musebin" muse
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> %q\nexit 1\n' "$CASE_DIR/agy-calls" > "$CASE_DIR/musebin/agy"
+  chmod +x "$CASE_DIR/musebin/agy"
   t3_worker_setup "$id"
   out=$(t3_worker_spawn "$id" "$harness" --model "$model" --effort "$effort"); rc=$?
   expect_code 0 "$rc" "a $harness scout on t3code should spawn against the fake T3 server"$'\n'"$out"
   [ "$(t3_dispatch_types)" = "t3_thread_launch t3_thread_send" ] || fail "$harness spawn must launch then send the brief, got '$(t3_dispatch_types)'"
+  assert_absent "$CASE_DIR/agy-calls" "a $harness spawn on T3 must not run the local agy CLI"
   launch=$(t3_log_line_of 'r.tool === "t3_thread_launch"')
-  [ "$(t3_request "$launch" 'r.arguments.modelSelection')" = "{\"instanceId\":\"$harness\",\"model\":\"$model\",\"options\":[{\"id\":\"reasoningEffort\",\"value\":\"$effort\"}]}" ] \
-    || fail "$harness must launch on its own instance with reasoningEffort, got '$(t3_request "$launch" 'r.arguments.modelSelection')'"
+  [ "$(t3_request "$launch" 'r.arguments.modelSelection')" = "{\"instanceId\":\"$instance\",\"model\":\"$model\",\"options\":[{\"id\":\"$option\",\"value\":\"$effort\"}]}" ] \
+    || fail "$harness must launch on the $instance instance with $option, got '$(t3_request "$launch" 'r.arguments.modelSelection')'"
   [ "$(t3_request "$launch" 'r.arguments.runtimeMode')" = full-access ] || fail "$harness must launch full-access"
   assert_contains "$(t3_request "$(t3_log_line_of 'r.tool === "t3_thread_send"')" 'r.arguments.message')" "FIRSTMATE_OP: v1 launch-brief:" "the $harness thread's first message must be the launch brief"
   assert_absent "$WORKER_WT/.claude/settings.local.json" "$harness reads no Claude settings environment, so none is written"
@@ -2317,12 +2346,13 @@ test_grok_muse_worker_lifecycle_on_t3() {  # <harness> <model> <effort> <other-h
   assert_absent "$WORKER_WT/.fm-grok-turnend" "teardown must remove any grok turn-end pointer"
   assert_absent "$CASE_DIR/state/$id.meta" "teardown should remove task metadata"
   rm -rf "/tmp/fm-$id"
-  pass "backend=t3code $harness: launches on its own instance with reasoningEffort and no env files, reads native busy state, interrupts, exits, relaunches onto $other in a new thread, and tears down"
+  assert_absent "$CASE_DIR/agy-calls" "no control or teardown step on a $harness T3 thread may run the local agy CLI"
+  pass "backend=t3code $harness: launches on the $instance instance with $option and no env files, reads native busy state, interrupts, exits, relaunches onto $other in a new thread, and tears down"
 }
 
-test_spawn_refuses_t3_grok_and_muse_secondmates() {
+test_spawn_refuses_t3_grok_muse_and_agy_secondmates() {
   local harness id home out rc
-  for harness in grok muse; do
+  for harness in grok muse agy; do
     id="t3sm${harness}z1"
     t3_case "spawn-secondmate-$harness"
     home="$CASE_DIR/sm-home"
@@ -2330,13 +2360,13 @@ test_spawn_refuses_t3_grok_and_muse_secondmates() {
     out=$(spawn_t3_secondmate "$id" "$home" "$harness" "$harness-model"); rc=$?
     expect_code 1 "$rc" "a $harness secondmate on t3code must be refused"$'\n'"$out"
     case "$harness" in
-      grok) assert_contains "$out" "runs a secondmate only on the claude or codex harness, not 'grok'" "the grok refusal must name the T3 secondmate harnesses" ;;
+      grok|agy) assert_contains "$out" "runs a secondmate only on the claude or codex harness, not '$harness'" "the $harness refusal must name the T3 secondmate harnesses" ;;
       muse) assert_contains "$out" "muse is a verified crewmate/scout adapter only" "muse keeps its crewmate/scout-only refusal" ;;
     esac
     [ -z "$(t3_dispatch_types)" ] || fail "a refused $harness secondmate must not reach T3, got '$(t3_dispatch_types)'"
     assert_absent "$CASE_DIR/home/state/$id.meta" "a refused secondmate records nothing"
   done
-  pass "fm-spawn.sh --backend t3code --secondmate: grok and muse are refused before any T3 mutation"
+  pass "fm-spawn.sh --backend t3code --secondmate: grok, muse, and agy are refused before any T3 mutation"
 }
 
 test_spawn_refuses_slot_of_another_clone() {
@@ -3292,9 +3322,10 @@ test_control_relaunch_resumes_the_same_thread
 test_control_relaunch_rebinds_across_provider_instances
 test_control_relaunch_failed_resume_keeps_thread_archived_and_wiring
 test_control_relaunch_refuses_t3_inadmissible_before_stop
-test_grok_muse_worker_lifecycle_on_t3 grok grok-4.7 xhigh muse
-test_grok_muse_worker_lifecycle_on_t3 muse muse-spark-1.3 max grok
-test_spawn_refuses_t3_grok_and_muse_secondmates
+test_no_env_worker_lifecycle_on_t3 grok grok-4.7 xhigh muse
+test_no_env_worker_lifecycle_on_t3 muse muse-spark-1.3 max grok
+test_no_env_worker_lifecycle_on_t3 agy gemini-3.8-flash high grok
+test_spawn_refuses_t3_grok_muse_and_agy_secondmates
 test_spawn_leases_slot_creates_thread_and_starts_launch_turn
 test_claude_pr_tool_clause_version_boundary
 test_spawn_codex_preserves_tracked_codex_config

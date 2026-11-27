@@ -6,6 +6,8 @@ Verified as a full Firstmate harness (Primary, Secondmate, and Crewmate/Scout).
 
 ## Operating facts
 
+These command-line and terminal facts apply to pane-backed sessions; for T3 Code, which runs agy ship and scout workers only, read [On the T3 Code backend](#on-the-t3-code-backend).
+
 | Fact | Value |
 |---|---|
 | Binary | Absolute `agy` from `PATH`, refused if absent; a Go-compiled single binary, so the live process name is exactly `agy` with `argv[0]=agy`. |
@@ -22,6 +24,14 @@ Verified as a full Firstmate harness (Primary, Secondmate, and Crewmate/Scout).
 | Model | `--model <id>` with the bare catalog id from `agy models` (for example `gemini-3.8-flash-high`); `bin/fm-spawn.sh` refuses a requested id a reachable listing omits. The listing is a remote fetch, so the probe runs stdin-detached under the shared hard bound and an unreachable or hung listing launches unvalidated with a notice. |
 | Effort | `--effort low\|medium\|high`; `xhigh` and `max` stay in task metadata under the record-and-omit contract. |
 | Composer | Borderless bare `>` row, which the shared classifier reads as `unknown` under the dead-shell rule, never `empty`; steering confirms delivery through native agent-state and the delivery footer instead, the cursor precedent. |
+
+## On the T3 Code backend
+
+T3 Code runs agy ship and scout workers, never an agy secondmate, as T3 threads on its `antigravity` provider driver; T3 starts the session itself, so there is no pane, no Firstmate-built launch command, and no local `agy` CLI requirement, and the thread runs at T3's `full-access` mode.
+`--model` must be a slug T3's antigravity catalog lists (for example `gemini-3.8-flash`, where `agy models` lists `gemini-3.8-flash-high`), and `--effort` rides as the catalog's `thinking_level` option and is refused, not omitted, when that model's catalog entry does not list the value.
+Supervision, interrupt, exit, relaunch, and cleanup use T3's own thread status and tools, and the worker gets no per-directory environment file; [`docs/t3code-backend.md`](../../../../../docs/t3code-backend.md) owns that lifecycle and its [limits](../../../../../docs/t3code-backend.md#active-limits).
+Verified: T3 0.1.9's antigravity driver signs in and holds a real conversation started with `t3 thread start --provider antigravity`, and Firstmate's driver, instance, catalog, and lifecycle wiring passes against a fake T3 server in `tests/fm-backend-t3code.test.sh`.
+Not yet verified: a Firstmate-spawned agy thread on a real T3 server, including its catalog read-back, native busy status, interrupt, relaunch, and whether the driver reads agy's trust store or any per-directory environment.
 
 ## Trust, and where the decision persists
 

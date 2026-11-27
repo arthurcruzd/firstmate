@@ -35,17 +35,17 @@
 //   fm-t3-mcp.mjs project-read --project <id>
 //     That project's record (defaultModelSelection included); exit 3 with
 //     code project_not_found when T3 lists no live project with that id.
-//   fm-t3-mcp.mjs resolve-selection --harness <claude|codex|grok|muse> --instance <id>
+//   fm-t3-mcp.mjs resolve-selection --harness <claude|codex|grok|muse|agy> --instance <id>
 //       --model <slug|default> --effort <level|default> [--project <id>]
 //     The model selection a launch sends, resolved against T3's own catalog
 //     (orchestrator_capabilities): the instance must exist, be usable, and run
 //     the harness's driver (claude: claudeAgent, codex: codex, grok: grok,
-//     muse: muse); the model must be one that instance lists, in the short
+//     muse: muse, agy: antigravity); the model must be one that instance lists, in the short
 //     listing or through T3's own catalog search when that listing omits
 //     some; model default takes the project's default selection, which must
 //     name the same instance. A non-default effort replaces only the driver's
 //     reasoning option (claude: effort, codex, grok, and muse:
-//     reasoningEffort) and keeps every other default option; every option is
+//     reasoningEffort, agy: thinking_level) and keeps every other default option; every option is
 //     then checked against the values that model's catalog entry allows
 //     (optionValues reads both reply shapes). Exit 4 refuses, naming the
 //     allowed values.
@@ -259,6 +259,7 @@ const DRIVERS = {
   codex: { driverKind: "codex", effortOption: "reasoningEffort" },
   grok: { driverKind: "grok", effortOption: "reasoningEffort" },
   muse: { driverKind: "muse", effortOption: "reasoningEffort" },
+  agy: { driverKind: "antigravity", effortOption: "thinking_level" },
 };
 const REPEATABLE = new Set(["option", "thread", "escalated"]);
 // Every MCP session this invocation opened, ended when the verb returns.
@@ -933,7 +934,7 @@ async function catalogModel(session, provider, slug) {
 async function resolveSelection(flags) {
   const harness = need(flags, "harness");
   const driver = DRIVERS[harness];
-  if (!driver) throw new Refusal("harness_unsupported", `backend=t3code supports only the claude, codex, grok, and muse harnesses, not '${harness}'`);
+  if (!driver) throw new Refusal("harness_unsupported", `backend=t3code supports only the claude, codex, grok, muse, and agy harnesses, not '${harness}'`);
   const instanceId = need(flags, "instance");
   const wantModel = need(flags, "model");
   const effort = need(flags, "effort");

@@ -139,6 +139,14 @@ const FAKE_PROVIDERS = [
     providerInstanceId: "muse", driverKind: "muse", displayName: "Muse", constraints: [],
     models: ["muse-spark-1.3", "muse-model"].map((id) => ({ id, label: id, options: [select("reasoningEffort", ["low", "medium", "high", "xhigh", "max"])] })),
   },
+  {
+    // T3 0.1.9's antigravity catalog: thinking_level, with xhigh only on some models.
+    providerInstanceId: "antigravity", driverKind: "antigravity", displayName: "Antigravity", constraints: [],
+    models: [
+      ...["gemini-4-neon", "gemini-4-hydrogen"].map((id) => ({ id, label: id, options: [select("thinking_level", ["low", "medium", "high", "xhigh"])] })),
+      ...["gemini-3.8-flash", "claude-opus-5-5"].map((id) => ({ id, label: id, options: [select("thinking_level", ["low", "medium", "high"])] })),
+    ],
+  },
 ];
 
 const catalogShapeOf = (w) => w.catalogShape ?? "values";
